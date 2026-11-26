@@ -1,7 +1,7 @@
 from typing import Any
 
 from src.adapters.sources.jupiter_source import JupiterSource
-from src.domain.exceptions import JupiterApiError
+from src.domain.exceptions import ApiError
 
 
 class FakeApi:
@@ -56,6 +56,6 @@ def test_find_coins_skips_invalid_tokens():
 
 
 def test_find_coins_returns_empty_on_api_error():
-    coins = JupiterSource(api=FakeApi(error=JupiterApiError(500, "boom"))).find_coins()
+    coins = JupiterSource(api=FakeApi(error=ApiError(500, "boom"))).find_coins()
 
     assert coins == []
