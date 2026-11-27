@@ -1,7 +1,6 @@
 from dataclasses import dataclass, field
 from typing import Optional
 
-# ---------- Мелкие блоки ----------
 
 @dataclass
 class StatsPeriod:
@@ -20,30 +19,38 @@ class StatsPeriod:
     holder_change: Optional[float] = None
     volume: Optional[float] = None
 
+
 @dataclass
 class TxnStats:
     buys: int = 0
     sells: int = 0
 
+
 @dataclass
-class AuditData:
-    dev_balance_percentage: Optional[float] = None
-    top_holders_percentage: Optional[float] = None
+class AuditStatic:
     mint_authority_disabled: Optional[bool] = None
     freeze_authority_disabled: Optional[bool] = None
+
+
+@dataclass
+class AuditDynamic:
+    dev_balance_percentage: Optional[float] = None
+    top_holders_percentage: Optional[float] = None
     dev_mints: Optional[int] = None
     dev_migrations: Optional[int] = None
 
+
 @dataclass
 class SupplyData:
-    decimals: Optional[int] = None
     circ_supply: Optional[float] = None
     total_supply: Optional[float] = None
+
 
 @dataclass
 class PoolInfo:
     id: Optional[str] = None
     created_at: Optional[str] = None
+
 
 @dataclass
 class MediaInfo:
@@ -53,10 +60,12 @@ class MediaInfo:
     websites: list[dict] = field(default_factory=list)
     socials: list[dict] = field(default_factory=list)
 
+
 @dataclass
 class PriceData:
     usd: Optional[float] = None
     native: Optional[str] = None
+
 
 @dataclass
 class LiquidityData:
@@ -64,11 +73,13 @@ class LiquidityData:
     base: Optional[float] = None
     quote: Optional[float] = None
 
+
 @dataclass
 class MarketData:
     fdv: Optional[float] = None
     mcap: Optional[float] = None
     holder_count: Optional[int] = None
+
 
 @dataclass
 class PairData:
@@ -81,6 +92,7 @@ class PairData:
     pair_created_at: Optional[int] = None
     pair_age_hours: Optional[float] = None
 
+
 @dataclass
 class DerivedMetrics:
     fdv_to_liquidity: Optional[float] = None
@@ -91,29 +103,32 @@ class DerivedMetrics:
     trend_h1: Optional[str] = None
     flags: list[str] = field(default_factory=list)
 
+
 @dataclass
-class JupiterSpecific:
-    organic_score: Optional[float] = None
-    organic_score_label: Optional[str] = None
-    is_verified: Optional[bool] = None
-    tags: list[str] = field(default_factory=list)
+class JupiterMeta:
     launchpad: Optional[str] = None
     dev: Optional[str] = None
     first_pool: Optional[PoolInfo] = None
     graduated_at: Optional[str] = None
     graduated_pool: Optional[str] = None
     token_program: Optional[str] = None
-    audit: Optional[AuditData] = None
+    decimals: Optional[int] = None
+    audit: Optional[AuditStatic] = None
+
+
+@dataclass
+class JupiterSpecific:
+    organic_score: Optional[float] = None
+    organic_score_label: Optional[str] = None
+    is_verified: Optional[bool] = None
+    tags: list[str] = field(default_factory=list)
+    audit: Optional[AuditDynamic] = None
     supply: Optional[SupplyData] = None
 
-# ---------- Основной Snapshot ----------
 
 @dataclass
 class Snapshot:
     ts: str
-    token_id: str
-    name: str
-    symbol: str
 
     price: PriceData = field(default_factory=PriceData)
     liquidity: LiquidityData = field(default_factory=LiquidityData)
@@ -132,14 +147,17 @@ class Snapshot:
     pair: PairData = field(default_factory=PairData)
     metrics: DerivedMetrics = field(default_factory=DerivedMetrics)
     jupiter: JupiterSpecific = field(default_factory=JupiterSpecific)
-    media: MediaInfo = field(default_factory=MediaInfo)
 
-    icon: Optional[str] = None
-    created_at: Optional[str] = None
 
 @dataclass
 class Coin:
     mint_address: str
+    name: str = ""
+    symbol: str = ""
     status: str = "not_checked"
     last_seen_time: str = ""
+    created_at: Optional[str] = None
+    icon: Optional[str] = None
+    media: MediaInfo = field(default_factory=MediaInfo)
+    jupiter: JupiterMeta = field(default_factory=JupiterMeta)
     snapshots: list[Snapshot] = field(default_factory=list)

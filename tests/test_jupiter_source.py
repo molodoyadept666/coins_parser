@@ -12,11 +12,15 @@ class FakeApi:
     ):
         self._tokens = tokens or []
         self._error = error
+        self.closed = False
 
     def get_toptrending(self) -> list[dict[str, Any]]:
         if self._error:
             raise self._error
         return self._tokens
+
+    def close(self) -> None:
+        self.closed = True
 
 
 def test_find_coins_maps_tokens():
@@ -28,7 +32,7 @@ def test_find_coins_maps_tokens():
     coins = JupiterSource(api=FakeApi(raw)).find_coins()
 
     assert [c.mint_address for c in coins] == ["A", "B"]
-    assert coins[0].snapshots[0].name == "One"
+    assert coins[0].name == "One"
 
 
 def test_find_coins_deduplicates_by_mint():
@@ -59,3 +63,12 @@ def test_find_coins_returns_empty_on_api_error():
     coins = JupiterSource(api=FakeApi(error=ApiError(500, "boom"))).find_coins()
 
     assert coins == []
+
+
+def test_context_manager_closes_api():
+    api = FakeApi()
+
+    with JupiterSource(api=api):
+        pass
+
+    assert api.closed is True

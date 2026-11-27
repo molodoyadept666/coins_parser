@@ -7,40 +7,53 @@ from src.domain.coin import (
     Coin,
     Snapshot,
     StatsPeriod,
-    AuditData,
+    AuditStatic,
+    AuditDynamic,
     SupplyData,
     PoolInfo,
     PriceData,
     LiquidityData,
     MarketData,
+    JupiterMeta,
     JupiterSpecific,
     MediaInfo,
 )
 
 
 class JupiterMapper:
-    def to_coin(self, raw: dict[str, Any]) -> Coin | None:
-        snapshot = self.to_snapshot(raw)
-        if not snapshot:
-            return None
-
-        return Coin(
-            mint_address=snapshot.token_id,
-            status="not_checked",
-            last_seen_time=raw.get("updatedAt", ""),
-            snapshots=[snapshot],
-        )
-
-    def to_snapshot(self, raw: dict[str, Any]) -> Snapshot | None:
+    def mapping(self, raw: dict[str, Any]) -> Coin | None:
         token_id = raw.get("id")
         if not isinstance(token_id, str) or not token_id:
             return None
 
-        return Snapshot(
-            ts=raw.get("updatedAt", ""),
-            token_id=token_id,
+        snapshot = self.to_snapshot(raw)
+        icon = raw.get("icon")
+
+        return Coin(
+            mint_address=token_id,
             name=raw.get("name", ""),
             symbol=raw.get("symbol", ""),
+            status="not_checked",
+            last_seen_time=raw.get("updatedAt", ""),
+            created_at=raw.get("createdAt"),
+            icon=icon,
+            media=MediaInfo(image_url=icon),
+            jupiter=JupiterMeta(
+                launchpad=raw.get("launchpad"),
+                dev=raw.get("dev"),
+                first_pool=self._create_pool(raw.get("firstPool")),
+                graduated_at=raw.get("graduatedAt"),
+                graduated_pool=raw.get("graduatedPool"),
+                token_program=raw.get("tokenProgram"),
+                decimals=raw.get("decimals"),
+                audit=self._create_audit_static(raw),
+            ),
+            snapshots=[snapshot],
+        )
+
+    def to_snapshot(self, raw: dict[str, Any]) -> Snapshot:
+        return Snapshot(
+            ts=raw.get("updatedAt", ""),
             price=PriceData(usd=raw.get("usdPrice")),
             liquidity=LiquidityData(usd=raw.get("liquidity")),
             market=MarketData(
@@ -57,18 +70,9 @@ class JupiterMapper:
                 organic_score_label=raw.get("organicScoreLabel"),
                 is_verified=raw.get("isVerified"),
                 tags=raw.get("tags") or [],
-                launchpad=raw.get("launchpad"),
-                dev=raw.get("dev"),
-                first_pool=self._create_pool(raw.get("firstPool")),
-                graduated_at=raw.get("graduatedAt"),
-                graduated_pool=raw.get("graduatedPool"),
-                token_program=raw.get("tokenProgram"),
-                audit=self._create_audit(raw),
+                audit=self._create_audit_dynamic(raw),
                 supply=self._create_supply(raw),
             ),
-            media=MediaInfo(image_url=raw.get("icon")),
-            icon=raw.get("icon"),
-            created_at=raw.get("createdAt"),
         )
 
     @staticmethod
@@ -92,13 +96,19 @@ class JupiterMapper:
         )
 
     @staticmethod
-    def _create_audit(raw: dict[str, Any]) -> AuditData:
+    def _create_audit_static(raw: dict[str, Any]) -> AuditStatic:
         a = raw.get("audit") or {}
-        return AuditData(
-            dev_balance_percentage=a.get("devBalancePercentage"),
-            top_holders_percentage=a.get("topHoldersPercentage"),
+        return AuditStatic(
             mint_authority_disabled=a.get("mintAuthorityDisabled"),
             freeze_authority_disabled=a.get("freezeAuthorityDisabled"),
+        )
+
+    @staticmethod
+    def _create_audit_dynamic(raw: dict[str, Any]) -> AuditDynamic:
+        a = raw.get("audit") or {}
+        return AuditDynamic(
+            dev_balance_percentage=a.get("devBalancePercentage"),
+            top_holders_percentage=a.get("topHoldersPercentage"),
             dev_mints=a.get("devMints"),
             dev_migrations=a.get("devMigrations"),
         )
@@ -106,7 +116,6 @@ class JupiterMapper:
     @staticmethod
     def _create_supply(raw: dict[str, Any]) -> SupplyData:
         return SupplyData(
-            decimals=raw.get("decimals"),
             circ_supply=raw.get("circSupply"),
             total_supply=raw.get("totalSupply"),
         )

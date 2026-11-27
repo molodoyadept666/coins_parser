@@ -9,7 +9,7 @@ from src.domain.exceptions import ApiError
 class DexscreenerApi(BaseApi):
     CHAIN_ID = "solana"
     LIMIT = 30
-    DEXSCREENER_BASE_URL = "https://api.dexscreener.com/token-pairs/v1"
+    DEXSCREENER_BASE_URL = "https://api.dexscreener.com/tokens/v1"
 
     def get_tokens_data(self, mint_addresses: list) -> list[dict[str, Any]]:
         formated_mint_addresses = self.get_formatted_token_addresses(mint_addresses)

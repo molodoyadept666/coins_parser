@@ -44,7 +44,7 @@ def test_get_tokens_data_returns_list(api: DexscreenerApi):
 
     assert result == pairs
     api._client.get.assert_called_once_with(
-        "https://api.dexscreener.com/token-pairs/v1/solana/MintA,MintB",
+        "https://api.dexscreener.com/tokens/v1/solana/MintA,MintB",
         headers=None,
         params={"limit": 30},
     )

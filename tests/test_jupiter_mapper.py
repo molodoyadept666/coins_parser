@@ -19,25 +19,48 @@ def test_to_coin_maps_basic_fields():
         "isVerified": True,
         "tags": ["meme"],
         "stats5m": {"priceChange": 1.2, "numBuys": 3},
-        "audit": {"mintAuthorityDisabled": True},
+        "audit": {
+            "mintAuthorityDisabled": True,
+            "freezeAuthorityDisabled": True,
+            "devBalancePercentage": 5.0,
+            "topHoldersPercentage": 40.0,
+            "devMints": 2,
+            "devMigrations": 1,
+        },
         "decimals": 6,
         "circSupply": 100.0,
         "totalSupply": 200.0,
         "firstPool": {"id": "pool1", "createdAt": "2023-12-02T00:00:00Z"},
+        "launchpad": "pump",
+        "dev": "DevWallet",
+        "tokenProgram": "Tokenkeg...",
     }
 
-    coin = JupiterMapper().to_coin(raw)
+    coin = JupiterMapper().mapping(raw)
 
     assert coin is not None
     assert coin.mint_address == "Mint111"
+    assert coin.name == "Foo"
+    assert coin.symbol == "FOO"
     assert coin.status == "not_checked"
     assert coin.last_seen_time == "2024-01-01T00:00:00Z"
-    assert len(coin.snapshots) == 1
+    assert coin.created_at == "2023-12-01T00:00:00Z"
+    assert coin.icon == "https://example.com/icon.png"
+    assert coin.media.image_url == "https://example.com/icon.png"
 
+    assert coin.jupiter.launchpad == "pump"
+    assert coin.jupiter.dev == "DevWallet"
+    assert coin.jupiter.token_program == "Tokenkeg..."
+    assert coin.jupiter.decimals == 6
+    assert coin.jupiter.first_pool is not None
+    assert coin.jupiter.first_pool.id == "pool1"
+    assert coin.jupiter.audit is not None
+    assert coin.jupiter.audit.mint_authority_disabled is True
+    assert coin.jupiter.audit.freeze_authority_disabled is True
+
+    assert len(coin.snapshots) == 1
     snap = coin.snapshots[0]
-    assert snap.token_id == "Mint111"
-    assert snap.name == "Foo"
-    assert snap.symbol == "FOO"
+    assert snap.ts == "2024-01-01T00:00:00Z"
     assert snap.price.usd == 1.5
     assert snap.liquidity.usd == 1000.0
     assert snap.market.mcap == 4000.0
@@ -47,39 +70,41 @@ def test_to_coin_maps_basic_fields():
     assert snap.jupiter.organic_score == 80.0
     assert snap.jupiter.tags == ["meme"]
     assert snap.jupiter.is_verified is True
-    assert snap.jupiter.first_pool is not None
-    assert snap.jupiter.first_pool.id == "pool1"
     assert snap.jupiter.audit is not None
-    assert snap.jupiter.audit.mint_authority_disabled is True
+    assert snap.jupiter.audit.dev_balance_percentage == 5.0
+    assert snap.jupiter.audit.top_holders_percentage == 40.0
+    assert snap.jupiter.audit.dev_mints == 2
+    assert snap.jupiter.audit.dev_migrations == 1
     assert snap.jupiter.supply is not None
-    assert snap.jupiter.supply.decimals == 6
-    assert snap.media.image_url == "https://example.com/icon.png"
-    assert snap.icon == "https://example.com/icon.png"
-    assert snap.created_at == "2023-12-01T00:00:00Z"
+    assert snap.jupiter.supply.circ_supply == 100.0
+    assert snap.jupiter.supply.total_supply == 200.0
 
 
 def test_to_coin_returns_none_without_id():
-    assert JupiterMapper().to_coin({"name": "NoId"}) is None
+    assert JupiterMapper().mapping({"name": "NoId"}) is None
 
 
 def test_to_coin_returns_none_for_empty_id():
-    assert JupiterMapper().to_coin({"id": ""}) is None
+    assert JupiterMapper().mapping({"id": ""}) is None
 
 
 def test_to_coin_returns_none_for_non_string_id():
-    assert JupiterMapper().to_coin({"id": 123}) is None
+    assert JupiterMapper().mapping({"id": 123}) is None
 
 
 def test_missing_optional_fields_get_safe_defaults():
-    coin = JupiterMapper().to_coin({"id": "Mint222"})
+    coin = JupiterMapper().mapping({"id": "Mint222"})
 
     assert coin is not None
+    assert coin.name == ""
+    assert coin.symbol == ""
+    assert coin.jupiter.first_pool is None
+    assert coin.jupiter.audit is not None
+    assert coin.jupiter.audit.mint_authority_disabled is None
+
     snap = coin.snapshots[0]
-    assert snap.name == ""
-    assert snap.symbol == ""
     assert snap.price.usd is None
     assert snap.stats_5m.price_change is None
     assert snap.jupiter.tags == []
-    assert snap.jupiter.first_pool is None
     assert snap.jupiter.audit is not None
-    assert snap.jupiter.audit.mint_authority_disabled is None
+    assert snap.jupiter.audit.dev_balance_percentage is None
