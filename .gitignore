@@ -226,3 +226,6 @@ __marimo__/
 
 # Live API dumps from integration tests
 tests/output/
+
+# Runtime storage
+data/
