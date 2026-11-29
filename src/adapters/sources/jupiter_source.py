@@ -15,9 +15,22 @@ class JupiterSource(BaseCoinSource[JupiterApi]):
         super().__init__(api or JupiterApi())
         self.mapper = mapper or JupiterMapper()
 
-    def find_coins(self) -> list[Coin]:
+    def find_coins_toptrending(self) -> list[Coin]:
+        return self.find_coins_category(category="toptrending")
+
+    def find_coins_toptraded(self) -> list[Coin]:
+        return self.find_coins_category(category="toptraded")
+
+    def find_coins_recent(self) -> list[Coin]:
+        return self.find_coins_category(category="recent")
+
+    def find_coins_category(self, category: str) -> list[Coin]:
+        categories_caller = {'toptrending': self.api.get_toptrending,
+                             'toptraded': self.api.get_toptraded,
+                             'recent': self.api.get_recent}
+
         try:
-            raw_tokens = self.api.get_toptrending()
+            raw_tokens = categories_caller[category]()
         except ApiError:
             return []
 

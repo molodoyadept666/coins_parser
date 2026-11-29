@@ -6,15 +6,25 @@ from src.domain.exceptions import ApiError
 
 class FakeApi:
     def __init__(
-        self,
-        tokens: list[dict[str, Any]] | None = None,
-        error: Exception | None = None,
+            self,
+            tokens: list[dict[str, Any]] | None = None,
+            error: Exception | None = None,
     ):
         self._tokens = tokens or []
         self._error = error
         self.closed = False
 
     def get_toptrending(self) -> list[dict[str, Any]]:
+        if self._error:
+            raise self._error
+        return self._tokens
+
+    def get_toptraded(self) -> list[dict[str, Any]]:
+        if self._error:
+            raise self._error
+        return self._tokens
+
+    def get_recent(self):
         if self._error:
             raise self._error
         return self._tokens
@@ -29,7 +39,7 @@ def test_find_coins_maps_tokens():
         {"id": "B", "name": "Two", "symbol": "B"},
     ]
 
-    coins = JupiterSource(api=FakeApi(raw)).find_coins()
+    coins = JupiterSource(api=FakeApi(raw)).find_coins_toptrending()
 
     assert [c.mint_address for c in coins] == ["A", "B"]
     assert coins[0].name == "One"
@@ -42,7 +52,7 @@ def test_find_coins_deduplicates_by_mint():
         {"id": "B", "name": "Two", "symbol": "B"},
     ]
 
-    coins = JupiterSource(api=FakeApi(raw)).find_coins()
+    coins = JupiterSource(api=FakeApi(raw)).find_coins_toptrending()
 
     assert [c.mint_address for c in coins] == ["A", "B"]
 
@@ -54,13 +64,13 @@ def test_find_coins_skips_invalid_tokens():
         {"id": "", "name": "Empty"},
     ]
 
-    coins = JupiterSource(api=FakeApi(raw)).find_coins()
+    coins = JupiterSource(api=FakeApi(raw)).find_coins_toptrending()
 
     assert [c.mint_address for c in coins] == ["A"]
 
 
 def test_find_coins_returns_empty_on_api_error():
-    coins = JupiterSource(api=FakeApi(error=ApiError(500, "boom"))).find_coins()
+    coins = JupiterSource(api=FakeApi(error=ApiError(500, "boom"))).find_coins_toptrending()
 
     assert coins == []
 
