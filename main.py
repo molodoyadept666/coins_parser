@@ -7,12 +7,11 @@ from src.adapters.sources.jupiter_source import JupiterSource
 def main():
     with JupiterSource() as source:
         coins = source.find_coins()
-        pprint(coins[0] if coins else None)
+        print(len(coins))
 
     with DexscreenerEnricher() as enricher:
         result = enricher.enrich(coins)
         pprint(result)
-
 
 if __name__ == "__main__":
     main()

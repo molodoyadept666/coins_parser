@@ -11,7 +11,7 @@ from src.domain.exceptions import ApiError
 class JupiterApi(BaseApi):
     CATEGORY = "toptrending"
     INTERVALS = ("5m", "1h")
-    LIMIT = 50
+    LIMIT = 100
     JUPITER_BASE_URL = "https://api.jup.ag/tokens/v2"
 
     def __init__(self, api_key: str | None = None):
