@@ -134,7 +134,7 @@ class JupiterMeta:
     graduated_pool: Optional[str] = None
     token_program: Optional[str] = None
     decimals: Optional[int] = None
-    audit: Optional[AuditStatic] = None
+    audit: AuditStatic = field(default_factory=AuditStatic)
 
 
 @dataclass
@@ -143,7 +143,7 @@ class JupiterSpecific:
     organic_score_label: Optional[str] = None
     is_verified: Optional[bool] = None
     tags: list[str] = field(default_factory=list)
-    audit: Optional[AuditDynamic] = None
+    audit: AuditDynamic = field(default_factory=AuditDynamic)
     supply: Optional[SupplyData] = None
 
 
