@@ -89,8 +89,29 @@ class PairData:
     pair_address: Optional[str] = None
     quote_token: Optional[str] = None
     quote_token_address: Optional[str] = None
-    pair_created_at: Optional[int] = None
+    quote_is_sol: Optional[bool] = None
+    quote_is_stable: Optional[bool] = None
+    pair_created_ago: Optional[str] = None
     pair_age_hours: Optional[float] = None
+
+
+@dataclass
+class PoolSummary:
+    pair_address: Optional[str] = None
+    dex_id: Optional[str] = None
+    quote_symbol: Optional[str] = None
+    quote_address: Optional[str] = None
+    liquidity_usd: Optional[float] = None
+    is_sol_quote: bool = False
+    is_stable_quote: bool = False
+
+
+@dataclass
+class MarketsInfo:
+    total_liquidity_usd: Optional[float] = None
+    has_sol_pair: bool = False
+    pool_count: int = 0
+    pools: list[PoolSummary] = field(default_factory=list)
 
 
 @dataclass
@@ -144,7 +165,6 @@ class Snapshot:
     txns_h6: Optional[TxnStats] = None
     txns_h24: Optional[TxnStats] = None
 
-    pair: PairData = field(default_factory=PairData)
     metrics: DerivedMetrics = field(default_factory=DerivedMetrics)
     jupiter: JupiterSpecific = field(default_factory=JupiterSpecific)
 
@@ -158,6 +178,8 @@ class Coin:
     last_seen_time: str = ""
     created_at: Optional[str] = None
     icon: Optional[str] = None
+    pair: PairData = field(default_factory=PairData)
+    markets: MarketsInfo = field(default_factory=MarketsInfo)
     media: MediaInfo = field(default_factory=MediaInfo)
     jupiter: JupiterMeta = field(default_factory=JupiterMeta)
     snapshots: list[Snapshot] = field(default_factory=list)

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from src.adapters.mappers.derived_metrics import DerivedMetricsCalculator
 from src.domain.coin import (
     Coin,
     Snapshot,
@@ -21,6 +22,9 @@ from src.domain.coin import (
 
 
 class JupiterMapper:
+    def __init__(self, metrics: DerivedMetricsCalculator | None = None) -> None:
+        self.metrics = metrics or DerivedMetricsCalculator()
+
     def mapping(self, raw: dict[str, Any]) -> Coin | None:
         token_id = raw.get("id")
         if not isinstance(token_id, str) or not token_id:
@@ -38,21 +42,24 @@ class JupiterMapper:
             created_at=raw.get("createdAt"),
             icon=icon,
             media=MediaInfo(image_url=icon),
-            jupiter=JupiterMeta(
-                launchpad=raw.get("launchpad"),
-                dev=raw.get("dev"),
-                first_pool=self._create_pool(raw.get("firstPool")),
-                graduated_at=raw.get("graduatedAt"),
-                graduated_pool=raw.get("graduatedPool"),
-                token_program=raw.get("tokenProgram"),
-                decimals=raw.get("decimals"),
-                audit=self._create_audit_static(raw),
-            ),
+            jupiter=self.to_jupter_meta(raw),
             snapshots=[snapshot],
         )
 
+    def to_jupter_meta(self, raw: dict[str, Any]) -> JupiterMeta:
+        return JupiterMeta(
+            launchpad=raw.get("launchpad"),
+            dev=raw.get("dev"),
+            first_pool=self._create_pool(raw.get("firstPool")),
+            graduated_at=raw.get("graduatedAt"),
+            graduated_pool=raw.get("graduatedPool"),
+            token_program=raw.get("tokenProgram"),
+            decimals=raw.get("decimals"),
+            audit=self._create_audit_static(raw),
+        )
+
     def to_snapshot(self, raw: dict[str, Any]) -> Snapshot:
-        return Snapshot(
+        snapshot = Snapshot(
             ts=raw.get("updatedAt", ""),
             price=PriceData(usd=raw.get("usdPrice")),
             liquidity=LiquidityData(usd=raw.get("liquidity")),
@@ -74,15 +81,24 @@ class JupiterMapper:
                 supply=self._create_supply(raw),
             ),
         )
+        snapshot.metrics = self.metrics.calculate(snapshot)
+        return snapshot
 
     @staticmethod
     def _map_stats(stats: dict | None) -> StatsPeriod:
         if not stats:
             return StatsPeriod()
+
+        buy_volume = stats.get("buyVolume")
+        sell_volume = stats.get("sellVolume")
+        volume = None
+        if buy_volume is not None or sell_volume is not None:
+            volume = (buy_volume or 0) + (sell_volume or 0)
+
         return StatsPeriod(
             price_change=stats.get("priceChange"),
-            buy_volume=stats.get("buyVolume"),
-            sell_volume=stats.get("sellVolume"),
+            buy_volume=buy_volume,
+            sell_volume=sell_volume,
             buy_organic_volume=stats.get("buyOrganicVolume"),
             sell_organic_volume=stats.get("sellOrganicVolume"),
             num_buys=stats.get("numBuys"),
@@ -93,6 +109,7 @@ class JupiterMapper:
             volume_change=stats.get("volumeChange"),
             liquidity_change=stats.get("liquidityChange"),
             holder_change=stats.get("holderChange"),
+            volume=volume,
         )
 
     @staticmethod

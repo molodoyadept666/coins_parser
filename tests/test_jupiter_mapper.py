@@ -18,7 +18,20 @@ def test_to_coin_maps_basic_fields():
         "organicScoreLabel": "high",
         "isVerified": True,
         "tags": ["meme"],
-        "stats5m": {"priceChange": 1.2, "numBuys": 3},
+        "stats5m": {
+            "priceChange": 1.2,
+            "numBuys": 3,
+            "numSells": 1,
+            "buyVolume": 10.0,
+            "sellVolume": 4.0,
+        },
+        "stats1h": {
+            "priceChange": 5.0,
+            "numBuys": 8,
+            "numSells": 2,
+            "buyVolume": 100.0,
+            "sellVolume": 20.0,
+        },
         "audit": {
             "mintAuthorityDisabled": True,
             "freezeAuthorityDisabled": True,
@@ -67,6 +80,13 @@ def test_to_coin_maps_basic_fields():
     assert snap.market.holder_count == 42
     assert snap.stats_5m.price_change == 1.2
     assert snap.stats_5m.num_buys == 3
+    assert snap.stats_5m.volume == 14.0
+    assert snap.stats_1h.volume == 120.0
+    assert snap.metrics.fdv_to_liquidity == 5.0
+    assert snap.metrics.volume_h1_to_liquidity == 0.12
+    assert snap.metrics.buy_sell_ratio_h1 == 4.0
+    assert snap.metrics.trend_h1 == "up"
+    assert "buy_pressure_h1" in snap.metrics.flags
     assert snap.jupiter.organic_score == 80.0
     assert snap.jupiter.tags == ["meme"]
     assert snap.jupiter.is_verified is True
