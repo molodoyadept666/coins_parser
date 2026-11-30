@@ -2,6 +2,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from src.adapters.formaters.coin_formater import CoinFormatter
 from src.adapters.storage.file_coin_store import CoinStorage
 
 
@@ -10,13 +11,10 @@ def _coin_payload(mint: str, ts: str, symbol: str = "AAA", last_seen: str = "t1"
         "mint_address": mint,
         "name": "Alpha",
         "symbol": symbol,
-        "status": "not_checked",
         "last_seen_time": last_seen,
         "created_at": "2024-01-01T00:00:00Z",
-        "icon": None,
         "pair": {},
         "markets": {},
-        "media": {},
         "jupiter": {},
         "snapshots": [{"ts": ts, "price": {"usd": 1.0}}],
     }
@@ -32,33 +30,41 @@ def test_save_upserts_by_mint(tmp_path: Path):
     assert [item["mint_address"] for item in payload] == ["MintA", "MintB"]
 
 
-def test_upsert_appends_new_snapshot_for_seen_mint(tmp_path: Path):
+def test_upsert_replaces_existing_mint(tmp_path: Path):
     storage = CoinStorage(data_dir=tmp_path)
     storage.upsert(_coin_payload("MintA", "t1", last_seen="t1"))
 
-    merged = storage.upsert(
+    replaced = storage.upsert(
         _coin_payload("MintA", "t2", symbol="AAA2", last_seen="t2")
     )
 
-    assert merged["symbol"] == "AAA2"
-    assert merged["last_seen_time"] == "t2"
-    assert [snap["ts"] for snap in merged["snapshots"]] == ["t1", "t2"]
-
-    stored = storage.get_by_mint("MintA")
-    assert stored is not None
-    assert len(stored["snapshots"]) == 2
+    assert replaced["symbol"] == "AAA2"
+    assert replaced["last_seen_time"] == "t2"
+    assert [snap["ts"] for snap in replaced["snapshots"]] == ["t2"]
     assert len(storage.load_responses()) == 1
 
 
-def test_upsert_skips_duplicate_snapshot_ts(tmp_path: Path):
+def test_formatter_merge_then_upsert_keeps_delta_history(tmp_path: Path):
     storage = CoinStorage(data_dir=tmp_path)
-    storage.upsert(_coin_payload("MintA", "t1"))
-    merged = storage.upsert(_coin_payload("MintA", "t1"))
+    formatter = CoinFormatter()
 
-    assert len(merged["snapshots"]) == 1
+    first = _coin_payload("MintA", "t1")
+    storage.upsert(first)
+
+    second = _coin_payload("MintA", "t2", symbol="AAA2", last_seen="t2")
+    second["snapshots"] = [{"ts": "t2", "price": {"usd": 1.0}}]
+    merged = formatter.merge_tradable(storage.get_by_mint("MintA"), second)
+    storage.upsert(merged)
+
+    stored = storage.get_by_mint("MintA")
+    assert stored is not None
+    assert stored["symbol"] == "AAA2"
+    assert [snap["ts"] for snap in stored["snapshots"]] == ["t1", "t2"]
+    # unchanged price is omitted in the delta snapshot
+    assert stored["snapshots"][1] == {"ts": "t2"}
 
 
-def test_save_many_upserts_all(tmp_path: Path):
+def test_save_many_replaces_by_mint(tmp_path: Path):
     storage = CoinStorage(data_dir=tmp_path)
     path = storage.save_many(
         [
@@ -71,7 +77,7 @@ def test_save_many_upserts_all(tmp_path: Path):
     assert path == storage.response_path.resolve()
     items = storage.load_responses()
     assert len(items) == 2
-    assert [snap["ts"] for snap in storage.get_by_mint("MintA")["snapshots"]] == ["t1", "t2"]
+    assert [snap["ts"] for snap in storage.get_by_mint("MintA")["snapshots"]] == ["t2"]
 
 
 def test_mark_seen_and_is_seen(tmp_path: Path):

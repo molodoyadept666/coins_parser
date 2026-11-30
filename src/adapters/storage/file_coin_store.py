@@ -35,7 +35,10 @@ class CoinStorage:
         return self.response_path.resolve()
 
     def upsert(self, coin: dict[str, Any]) -> dict[str, Any]:
-        """Insert coin or append new snapshots if mint already exists."""
+        """Insert or replace coin record by mint_address.
+
+        Snapshot delta-merging is done by CoinFormatter.merge_tradable before upsert.
+        """
         mint = coin.get("mint_address")
         if not isinstance(mint, str) or not mint:
             raise ValueError("coin payload must contain mint_address")
@@ -43,10 +46,9 @@ class CoinStorage:
         items = self.load_responses()
         for index, existing in enumerate(items):
             if existing.get("mint_address") == mint:
-                merged = self.merge_coin(existing, coin)
-                items[index] = merged
+                items[index] = coin
                 self._write_json(self.response_path, items)
-                return merged
+                return coin
 
         items.append(coin)
         self._write_json(self.response_path, items)
@@ -57,45 +59,6 @@ class CoinStorage:
             if item.get("mint_address") == mint:
                 return item
         return None
-
-    @staticmethod
-    def merge_coin(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[str, Any]:
-        merged = dict(existing)
-
-        # Refresh latest market/meta fields from the new observation.
-        for key in (
-            "name",
-            "symbol",
-            "status",
-            "last_seen_time",
-            "icon",
-            "pair",
-            "markets",
-            "media",
-            "jupiter",
-        ):
-            if key in incoming and incoming[key] is not None:
-                merged[key] = incoming[key]
-
-        # Keep original creation time if we already have one.
-        if not merged.get("created_at") and incoming.get("created_at"):
-            merged["created_at"] = incoming["created_at"]
-
-        existing_snaps = list(merged.get("snapshots") or [])
-        incoming_snaps = list(incoming.get("snapshots") or [])
-        seen_ts = {snap.get("ts") for snap in existing_snaps if isinstance(snap, dict)}
-
-        for snap in incoming_snaps:
-            if not isinstance(snap, dict):
-                continue
-            ts = snap.get("ts")
-            if ts in seen_ts:
-                continue
-            existing_snaps.append(snap)
-            seen_ts.add(ts)
-
-        merged["snapshots"] = existing_snaps
-        return merged
 
     def load_responses(self) -> list[dict[str, Any]]:
         if not self.response_path.exists():

@@ -29,9 +29,15 @@ def main():
 
     with CoinFormatter() as formatter, CoinStorage() as storage:
         for coin in coins:
-            storage.upsert(formatter.to_json(coin))
+            payload = formatter.to_tradable_json(coin)
+            existing = storage.get_by_mint(coin.mint_address)
+            if existing is not None:
+                payload = formatter.merge_tradable(existing, payload)
+            storage.upsert(payload)
             storage.mark_seen(coin.mint_address)
-            print(f"{coin.symbol} snapshots={len(storage.get_by_mint(coin.mint_address)['snapshots'])}")
+            stored = storage.get_by_mint(coin.mint_address)
+            snap_count = len(stored["snapshots"]) if stored else 0
+            print(f"{coin.symbol} snapshots={snap_count}")
 
         print(f"upserted {len(coins)} coins -> {storage.response_path.resolve()}")
 
