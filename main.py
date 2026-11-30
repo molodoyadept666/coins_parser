@@ -7,7 +7,7 @@ from src.adapters.storage.file_coin_store import CoinStorage
 
 def main():
     with JupiterSource() as source:
-        discovered = source.find_coins_toptraded()
+        discovered = source.find_coins()  # recent + toptrending + toptraded
         print(f"discovered: {len(discovered)}")
 
     with CoinStorage() as storage:
