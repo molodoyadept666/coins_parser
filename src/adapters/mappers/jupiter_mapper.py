@@ -124,6 +124,7 @@ class JupiterMapper:
     def _create_audit_dynamic(raw: dict[str, Any]) -> AuditDynamic:
         a = raw.get("audit") or {}
         return AuditDynamic(
+            is_sus=a.get("isSus"),
             dev_balance_percentage=a.get("devBalancePercentage"),
             top_holders_percentage=a.get("topHoldersPercentage"),
             dev_mints=a.get("devMints"),
@@ -138,7 +139,7 @@ class JupiterMapper:
         )
 
     @staticmethod
-    def _create_pool(pool: dict | None) -> PoolInfo | None:
+    def _create_pool(pool: dict | None) -> PoolInfo:
         if not pool:
-            return None
+            return PoolInfo()
         return PoolInfo(id=pool.get("id"), created_at=pool.get("createdAt"))

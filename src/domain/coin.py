@@ -34,6 +34,7 @@ class AuditStatic:
 
 @dataclass
 class AuditDynamic:
+    is_sus: Optional[bool] = None
     dev_balance_percentage: Optional[float] = None
     top_holders_percentage: Optional[float] = None
     dev_mints: Optional[int] = None
@@ -129,7 +130,7 @@ class DerivedMetrics:
 class JupiterMeta:
     launchpad: Optional[str] = None
     dev: Optional[str] = None
-    first_pool: Optional[PoolInfo] = None
+    first_pool: PoolInfo = field(default_factory=PoolInfo)
     graduated_at: Optional[str] = None
     graduated_pool: Optional[str] = None
     token_program: Optional[str] = None

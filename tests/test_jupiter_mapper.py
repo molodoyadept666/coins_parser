@@ -35,6 +35,7 @@ def test_to_coin_maps_basic_fields():
         "audit": {
             "mintAuthorityDisabled": True,
             "freezeAuthorityDisabled": True,
+            "isSus": True,
             "devBalancePercentage": 5.0,
             "topHoldersPercentage": 40.0,
             "devMints": 2,
@@ -91,6 +92,7 @@ def test_to_coin_maps_basic_fields():
     assert snap.jupiter.tags == ["meme"]
     assert snap.jupiter.is_verified is True
     assert snap.jupiter.audit is not None
+    assert snap.jupiter.audit.is_sus is True
     assert snap.jupiter.audit.dev_balance_percentage == 5.0
     assert snap.jupiter.audit.top_holders_percentage == 40.0
     assert snap.jupiter.audit.dev_mints == 2
@@ -118,7 +120,8 @@ def test_missing_optional_fields_get_safe_defaults():
     assert coin is not None
     assert coin.name == ""
     assert coin.symbol == ""
-    assert coin.jupiter.first_pool is None
+    assert coin.jupiter.first_pool.id is None
+    assert coin.jupiter.first_pool.created_at is None
     assert coin.jupiter.audit is not None
     assert coin.jupiter.audit.mint_authority_disabled is None
 
