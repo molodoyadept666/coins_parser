@@ -54,6 +54,11 @@ class CoinStorage:
         self._write_json(self.response_path, items)
         return coin
 
+    def replace_all(self, coins: list[dict[str, Any]]) -> Path:
+        """Atomically overwrite the whole response file with this list."""
+        self._write_json(self.response_path, list(coins))
+        return self.response_path.resolve()
+
     def get_by_mint(self, mint: str) -> dict[str, Any] | None:
         for item in self.load_responses():
             if item.get("mint_address") == mint:

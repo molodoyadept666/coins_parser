@@ -80,6 +80,31 @@ def test_save_many_replaces_by_mint(tmp_path: Path):
     assert [snap["ts"] for snap in storage.get_by_mint("MintA")["snapshots"]] == ["t2"]
 
 
+def test_replace_all_overwrites_entire_file(tmp_path: Path):
+    storage = CoinStorage(data_dir=tmp_path)
+    storage.replace_all(
+        [
+            _coin_payload("MintA", "t1"),
+            _coin_payload("MintB", "t1"),
+        ]
+    )
+
+    path = storage.replace_all([_coin_payload("MintC", "t2")])
+
+    assert path == storage.response_path.resolve()
+    items = storage.load_responses()
+    assert [item["mint_address"] for item in items] == ["MintC"]
+
+
+def test_replace_all_can_clear_file(tmp_path: Path):
+    storage = CoinStorage(data_dir=tmp_path)
+    storage.replace_all([_coin_payload("MintA", "t1")])
+
+    storage.replace_all([])
+
+    assert storage.load_responses() == []
+
+
 def test_mark_seen_and_is_seen(tmp_path: Path):
     storage = CoinStorage(data_dir=tmp_path)
 
