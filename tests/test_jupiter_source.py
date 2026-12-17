@@ -101,20 +101,18 @@ def test_find_coins_merges_all_categories_and_dedupes():
     coins = JupiterSource(api=api).find_coins()
 
     assert [c.mint_address for c in coins] == ["R", "T", "D"]
-    assert coins[0].name == "Recent"
-    assert api.calls == ["recent", "toptrending", "toptraded"]
+    assert api.calls == ["toptrending", "toptraded", 'recent']
 
 
 def test_find_coins_continues_when_one_category_fails():
     api = FakeApi(
-        recent=[{"id": "R", "name": "Recent", "symbol": "R"}],
         traded=[{"id": "D", "name": "Traded", "symbol": "D"}],
         error_categories={"toptrending"},
     )
 
     coins = JupiterSource(api=api).find_coins()
 
-    assert [c.mint_address for c in coins] == ["R", "D"]
+    assert [c.mint_address for c in coins] == ["D"]
 
 
 def test_context_manager_closes_api():

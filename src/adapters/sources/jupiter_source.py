@@ -8,7 +8,7 @@ from src.domain.exceptions import ApiError
 
 
 class JupiterSource(BaseCoinSource[JupiterApi]):
-    CATEGORIES = ("recent", "toptrending", "toptraded")
+    CATEGORIES = ("toptrending", "toptraded", "recent")
 
     def __init__(
         self,
