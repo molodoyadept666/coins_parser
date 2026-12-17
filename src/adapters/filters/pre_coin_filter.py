@@ -1,26 +1,26 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
-
 from src.adapters.filters.base_coin_filter import BaseCoinFilter
 from src.domain.coin import Coin, Snapshot
 
 
 class PreCoinFilter(BaseCoinFilter):
-    """Layer-1 trade-window gate: keep only hard rejects that kill the exit window."""
+    """Hard rejects that kill the exit window before AI selection.
 
-    MINIMUM_LIQUIDITY_USD = 20_000
+    Notes:
+    - Dex liquidity $0 alone is not a reject: common while still on the bonding curve.
+    - Reject only when we see a real but near-empty book (units/hundreds, not $5–15k).
+    """
 
-    MAXIMUM_DUMP_1H = -35
-    MAXIMUM_DUMP_6H = -50
-    MAXIMUM_DUMP_24H = -50
+    # Positive book below this is "almost empty" vs the $5–15k working range.
+    MINIMUM_BOOK_LIQUIDITY_USD = 5_000
 
-    FRESH_POOL_HOURS = 3
-    CONSUMED_MOVE_1H = 100
-    CONSUMED_MOVE_24H = 200
+    # Example reject: $CAT book $1,345 / volume $32 ≈ 0.024.
+    MINIMUM_VOLUME_TO_LIQUIDITY = 0.05
 
-    MAXIMUM_DEV_BALANCE_PERCENTAGE = 25
-    MAXIMUM_TOP_HOLDERS_PERCENTAGE = 50
+    # ~50% already gone from recent peak / window close.
+    MAXIMUM_DRAWDOWN_5M = -50.0
+    DEAD_WINDOW_PEAK_RATIO = 0.5
 
     def filter(self, coin_list: list[Coin]) -> list[Coin]:
         return [coin for coin in coin_list if coin.snapshots and self.get_verdict(coin)]
@@ -28,85 +28,65 @@ class PreCoinFilter(BaseCoinFilter):
     def get_verdict(self, coin: Coin) -> bool:
         snapshot = coin.snapshots[-1]
         return (
-            self.liquidity_check(snapshot)
-            and self.dump_status_check(snapshot)
-            and self.consumed_move_check(coin, snapshot)
-            and self.instant_dump_risk_check(coin, snapshot)
+            self.empty_book_check(coin, snapshot)
+            and self.turnover_check(coin, snapshot)
+            and self.dead_window_check(coin, snapshot)
         )
 
-    def liquidity_check(self, snapshot: Snapshot) -> bool:
-        liquidity = snapshot.liquidity.usd
-        if liquidity is None:
-            return False
-        return liquidity >= self.MINIMUM_LIQUIDITY_USD
+    def empty_book_check(self, coin: Coin, snapshot: Snapshot) -> bool:
+        """Reject near-empty books; allow missing/zero (curve / unknown)."""
+        liquidity = self._book_liquidity_usd(coin, snapshot)
+        if liquidity is None or liquidity <= 0:
+            return True
+        return liquidity >= self.MINIMUM_BOOK_LIQUIDITY_USD
 
-    def dump_status_check(self, snapshot: Snapshot) -> bool:
-        """Reject if dump is already underway."""
-        change_1h = snapshot.stats_1h.price_change
-        change_6h = snapshot.stats_6h.price_change
-        change_24h = snapshot.stats_24h.price_change
-
-        if isinstance(change_1h, (int, float)) and change_1h <= self.MAXIMUM_DUMP_1H:
-            return False
-        if isinstance(change_6h, (int, float)) and change_6h <= self.MAXIMUM_DUMP_6H:
-            return False
-        if isinstance(change_24h, (int, float)) and change_24h <= self.MAXIMUM_DUMP_24H:
-            return False
-        return True
-
-    def consumed_move_check(self, coin: Coin, snapshot: Snapshot) -> bool:
-        """Reject late entries: fresh pool whose move is already mostly done."""
-        age_hours = self._pool_age_hours(coin)
-        if age_hours is None or age_hours > self.FRESH_POOL_HOURS:
+    def turnover_check(self, coin: Coin, snapshot: Snapshot) -> bool:
+        """Reject when volume is too thin to exit even near ~3% slippage."""
+        liquidity = self._book_liquidity_usd(coin, snapshot)
+        if liquidity is None or liquidity <= 0:
             return True
 
-        change_1h = snapshot.stats_1h.price_change
-        change_24h = snapshot.stats_24h.price_change
+        volume = self._recent_volume_usd(snapshot)
+        if volume is None:
+            return True
 
-        if isinstance(change_1h, (int, float)) and change_1h >= self.CONSUMED_MOVE_1H:
-            return False
-        if isinstance(change_24h, (int, float)) and change_24h >= self.CONSUMED_MOVE_24H:
-            return False
-        return True
+        return (volume / liquidity) >= self.MINIMUM_VOLUME_TO_LIQUIDITY
 
-    def instant_dump_risk_check(self, coin: Coin, snapshot: Snapshot) -> bool:
-        """Reject if someone can dump instantly or concentration is critical."""
-        mint_disabled = coin.jupiter.audit.mint_authority_disabled
-        freeze_disabled = coin.jupiter.audit.freeze_authority_disabled
-        if mint_disabled is False or freeze_disabled is False:
+    def dead_window_check(self, coin: Coin, snapshot: Snapshot) -> bool:
+        """Reject if price is already ~50% below recent peak / window close."""
+        change_5m = snapshot.stats_5m.price_change
+        if isinstance(change_5m, (int, float)) and change_5m <= self.MAXIMUM_DRAWDOWN_5M:
             return False
 
-        audit = snapshot.jupiter.audit
-        if audit.is_sus:
-            return False
-
-        if (
-            audit.dev_balance_percentage is not None
-            and audit.dev_balance_percentage > self.MAXIMUM_DEV_BALANCE_PERCENTAGE
-        ):
-            return False
-
-        if (
-            audit.top_holders_percentage is not None
-            and audit.top_holders_percentage > self.MAXIMUM_TOP_HOLDERS_PERCENTAGE
-        ):
-            return False
+        prices = [
+            snap.price.usd
+            for snap in coin.snapshots
+            if isinstance(snap.price.usd, (int, float))
+        ]
+        if len(prices) >= 2:
+            peak = max(prices)
+            current = prices[-1]
+            if peak > 0 and current <= peak * self.DEAD_WINDOW_PEAK_RATIO:
+                return False
 
         return True
 
     @staticmethod
-    def _pool_age_hours(coin: Coin) -> float | None:
-        created_at = None
-        if coin.jupiter.first_pool is not None:
-            created_at = coin.jupiter.first_pool.created_at
-        if not created_at:
-            created_at = coin.created_at
-        if not created_at:
+    def _book_liquidity_usd(coin: Coin, snapshot: Snapshot) -> float | None:
+        candidates = [snapshot.liquidity.usd, coin.markets.total_liquidity_usd]
+        values = [value for value in candidates if isinstance(value, (int, float))]
+        if not values:
             return None
+        return max(values)
 
-        try:
-            created = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
-        except ValueError:
-            return None
-
-        return (datetime.now(timezone.utc) - created).total_seconds() / 3600
+    @staticmethod
+    def _recent_volume_usd(snapshot: Snapshot) -> float | None:
+        for period in (snapshot.stats_5m, snapshot.stats_1h):
+            volume = period.volume
+            if isinstance(volume, (int, float)):
+                return float(volume)
+            buy = period.buy_volume
+            sell = period.sell_volume
+            if isinstance(buy, (int, float)) or isinstance(sell, (int, float)):
+                return float(buy or 0) + float(sell or 0)
+        return None
